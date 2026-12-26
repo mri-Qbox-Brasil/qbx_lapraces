@@ -2,7 +2,7 @@
     "error": {
         "toofast": "Je kunt niet te snel gaan",
         "nocheckpoints": "Je hebt nog geen controlepunten geplaatst..",
-        "atleast10checkp": "Je moet minimaal 10 controlepunten hebben",
+        "atleast10checkp": "Je moet minimaal 2 controlepunten hebben",
         "higherthan15": "Je kunt niet hoger gaan dan 15",
         "lowerthan2": "Lager dan 2 kun je niet gaan",
         "mustbeinveh": "Je moet in een voertuig zitten",
@@ -11,28 +11,29 @@
         "alreadymaking": "Je bent al een race aan het maken.",
         "alreadyinrace": "Je doet al mee aan een race..",
         "notinarace": "Je doet niet mee aan een race..",
-        "playerfinished": "%safgewerkt:%sdo",
-        "gobackorkick": "Ga terug naar de start, anders word je uit de race gezet:%ss",
+        "playerfinished": "%s is als %se gefinisht",
+        "gobackorkick": "Ga terug naar de start, anders word je uit de race gezet: %ss",
         "namealreadyused": "Er bestaat al een race met deze naam.",
-        "notauthorized": "U bent niet geautoriseerd voor %{to}.",
+        "notauthorized": "U bent niet geautoriseerd voor %s.",
         "raceended": "Jij was de enige in de race, de race was afgelopen",
         "alreadyrunning": "De race is al bezig",
         "notexist": "Deze race bestaat niet :(",
-        "stoppingrace": "De race stoppen:%s",
-        "racenotopen": "Race niet geopend:%s",
+        "stoppingrace": "De race stoppen: %s",
+        "racenotopen": "Race niet geopend: %s",
         "notcreator": "Jij bent niet de maker van deze race...",
         "notstarted": "Deze race is nog niet begonnen.",
-        "nomoreraces": "Er kunnen geen races meer worden gemaakt!"
+        "nomoreraces": "Er kunnen geen races meer worden gemaakt!",
+        "notsaved": "De race is niet opgeslagen. Er mogen maximaal 200 controlepunten zijn en de naam moet nog vrij zijn."
     },
     "success": {
-        "savedrace": "Race:%sis opgeslagen!",
-        "finishedbest": "Race eindigde in%s, met de beste ronde:%s",
-        "finished": "Race geëindigd in:%s",
+        "savedrace": "Race: %s is opgeslagen!",
+        "finishedbest": "Race eindigde in %s, met de beste ronde: %s",
+        "finished": "Race geëindigd in: %s",
         "start": "GAAN!",
         "cancreate": "Er kunnen weer races worden gemaakt!"
     },
     "primary": {
-        "LeaveRace": "Je hebt de race voltooid!",
+        "LeaveRace": "Je doet niet meer mee aan de race.",
         "startinten": "De race begint over 10 seconden"
     },
     "general": {
@@ -41,13 +42,14 @@
         "DNF": "DNF",
         "unknown": "Onbekend",
         "dothis": "doe dit",
-        "createraces": "races maken"
+        "createraces": "races maken",
+        "position": "Positie: %s / %s"
     },
     "phonenotif": {
-        "wonWR": "Je hebt de WR van%sgewonnen met een tijd van:%s!",
-        "wonWR2": "Je hebt de WR van%sgewonnen met een tijd van:%s!",
+        "wonWR": "Je hebt het WR van %s verbroken met een tijd van: %s!",
+        "wonWR2": "Je hebt het eerste WR van %s neergezet met een tijd van: %s!",
         "joinedrace": "%s. %s doet mee aan de race!",
-        "LeaveRace": "%s.%sde race is afgeleverd!"
+        "LeaveRace": "%s. %s heeft de race verlaten!"
     },
     "commands": {
         "cancelrace": "Annuleer lopende race..",

@@ -89,12 +89,20 @@ local function IsWhitelisted(citizenId)
     if not player then return false end
 
     local perms = exports.qbx_core:GetPermission(player.PlayerData.source)
-    return perms == "admin" or perms == "god"
+    return perms.admin or perms.god or false
 end
 
-local function IsNameAvailable(raceName)
+---@param raceName string
+---@param src number
+---@return boolean
+local function IsNameAvailable(raceName, src)
     for RaceId in pairs(Races) do
         if Races[RaceId].RaceName == raceName then
+            return false
+        end
+    end
+    for editor, editorRaceName in pairs(RaceEditors) do
+        if editor ~= src and editorRaceName == raceName then
             return false
         end
     end
@@ -142,6 +150,48 @@ local function GenerateRaceId()
         raceId = "LR-" .. math.random(0, 9999999)
     end
     return raceId
+end
+
+---@param racer table
+---@param other table
+---@return boolean
+local function IsAhead(racer, other)
+    if racer.Lap ~= other.Lap then return racer.Lap > other.Lap end
+    if racer.Checkpoint ~= other.Checkpoint then return racer.Checkpoint > other.Checkpoint end
+    return racer.CheckpointAt < other.CheckpointAt
+end
+
+---@param race table
+local function UpdatePositions(race)
+    if not race.Started then return end
+
+    local standings = {}
+    for _, racer in pairs(race.Racers) do
+        standings[#standings + 1] = racer
+    end
+    table.sort(standings, IsAhead)
+
+    for i = 1, #standings do
+        local racer = standings[i]
+        local previous = standings[i - 1]
+        local position = previous and not IsAhead(previous, racer) and previous.Position or i
+        if racer.Position ~= position or racer.TotalRacers ~= #standings then
+            racer.Position = position
+            racer.TotalRacers = #standings
+            TriggerClientEvent('qb-lapraces:client:UpdatePosition', racer.Source, position, #standings)
+        end
+    end
+end
+
+---@param race table
+---@param eventName string
+---@param ... any
+local function TriggerRacers(race, eventName, ...)
+    local sources = {}
+    for _, racer in pairs(race.Racers) do
+        sources[#sources + 1] = racer.Source
+    end
+    lib.triggerClientEvent(eventName, sources, ...)
 end
 
 -- Events
@@ -207,7 +257,14 @@ RegisterNetEvent('qb-lapraces:server:FinishPlayer', function(RaceId)
     end
 
     availableRace.RaceData = race
-    TriggerClientEvent('qb-lapraces:client:PlayerFinishs', -1, RaceId, PlayersFinished, Player)
+    TriggerRacers(race, 'qb-lapraces:client:PlayerFinishs', RaceId, PlayersFinished, {
+        PlayerData = {
+            charinfo = {
+                firstname = Player.PlayerData.charinfo.firstname,
+                lastname = Player.PlayerData.charinfo.lastname
+            }
+        }
+    })
     if PlayersFinished == AmountOfRacers then
         if NotFinished[RaceId] and table.type(NotFinished[RaceId]) ~= 'empty' then
             for _, v in pairs(NotFinished[RaceId]) do
@@ -238,8 +295,13 @@ RegisterNetEvent('qb-lapraces:server:CreateLapRace', function(RaceName)
     if #RaceName < 3 or #RaceName > MAX_RACE_NAME_LENGTH or RaceName:find('%c') then return end
     if not Config.RaceSetupAllowed then return end
 
+    if RaceEditors[src] then
+        exports.qbx_core:Notify(src, locale('error.alreadymaking'), 'error')
+        return
+    end
+
     if Player and IsWhitelisted(Player.PlayerData.citizenid) then
-        if IsNameAvailable(RaceName) then
+        if IsNameAvailable(RaceName, src) then
             RaceEditors[src] = RaceName
             TriggerClientEvent('qb-lapraces:client:StartRaceEditor', source, RaceName)
         else
@@ -269,6 +331,7 @@ RegisterNetEvent('qb-lapraces:server:JoinRace', function(RaceData)
         Checkpoint = 1,
         Lap = 1,
         Finished = false,
+        Source = src,
     }
     AvailableRaces[AvailableKey].RaceData = Races[RaceId]
     TriggerClientEvent('qb-lapraces:client:JoinRace', src, Races[RaceId], AvailableRaces[AvailableKey].Laps)
@@ -280,11 +343,8 @@ RegisterNetEvent('qb-lapraces:server:JoinRace', function(RaceData)
     end
 end)
 
-RegisterNetEvent('qb-lapraces:server:LeaveRace', function()
-    local src = source
-    local Player = exports.qbx_core:GetPlayer(src)
-    if not Player then return end
-
+local function LeaveRace(Player)
+    local src = Player.PlayerData.source
     local RaceId = GetCurrentRace(Player.PlayerData.citizenid)
     if not RaceId or not Races[RaceId] then return end
 
@@ -296,20 +356,15 @@ RegisterNetEvent('qb-lapraces:server:LeaveRace', function()
         TriggerClientEvent('qb-phone:client:RaceNotify', creatorsource, locale('phonenotif.LeaveRace',string.sub(Player.PlayerData.charinfo.firstname, 1, 1), Player.PlayerData.charinfo.lastname))
     end
     local AmountOfRacers = 0
-    for _ in pairs(Races[RaceId].Racers) do
+    local StillDriving = 0
+    for citizenId, racer in pairs(Races[RaceId].Racers) do
         AmountOfRacers += 1
+        if citizenId ~= Player.PlayerData.citizenid and not racer.ResultRecorded then
+            StillDriving += 1
+        end
     end
-    if NotFinished[RaceId] then
-        NotFinished[RaceId][#NotFinished[RaceId] + 1] = {
-            TotalTime = locale('general.DNF'),
-            BestLap = locale('general.DNF'),
-            Holder = {
-                Player.PlayerData.charinfo.firstname,
-                Player.PlayerData.charinfo.lastname
-            }
-        }
-    else
-        NotFinished[RaceId] = {}
+    if Races[RaceId].Started and not Races[RaceId].Racers[Player.PlayerData.citizenid].ResultRecorded then
+        NotFinished[RaceId] = NotFinished[RaceId] or {}
         NotFinished[RaceId][#NotFinished[RaceId] + 1] = {
             TotalTime = locale('general.DNF'),
             BestLap = locale('general.DNF'),
@@ -320,7 +375,7 @@ RegisterNetEvent('qb-lapraces:server:LeaveRace', function()
         }
     end
     Races[RaceId].Racers[Player.PlayerData.citizenid] = nil
-    if AmountOfRacers - 1 == 0 then
+    if StillDriving == 0 then
         if NotFinished and table.type(NotFinished) ~= 'empty' and NotFinished[RaceId] and table.type(NotFinished[RaceId]) ~= 'empty' then
             for _, v in pairs(NotFinished[RaceId]) do
                 if LastRaces[RaceId] then
@@ -339,20 +394,35 @@ RegisterNetEvent('qb-lapraces:server:LeaveRace', function()
                 end
             end
         end
-        Races[RaceId].LastLeaderboard = LastRaces[RaceId]
+        Races[RaceId].LastLeaderboard = LastRaces[RaceId] or {}
         Races[RaceId].Racers = {}
         Races[RaceId].Started = false
         Races[RaceId].Waiting = false
         table.remove(AvailableRaces, AvailableKey)
-        exports.qbx_core:Notify(src, locale('error.raceended'), 'error')
+        if AmountOfRacers == 1 then
+            exports.qbx_core:Notify(src, locale('error.raceended'), 'error')
+        end
         TriggerClientEvent('qb-lapraces:client:LeaveRace', src, Races[RaceId])
         LastRaces[RaceId] = nil
         NotFinished[RaceId] = nil
     else
         AvailableRaces[AvailableKey].RaceData = Races[RaceId]
         TriggerClientEvent('qb-lapraces:client:LeaveRace', src, Races[RaceId])
+        UpdatePositions(Races[RaceId])
     end
     TriggerClientEvent('qb-phone:client:UpdateLapraces', -1)
+end
+
+---@param Player table
+local function LeaveUnfinishedRace(Player)
+    local RaceId = GetCurrentRace(Player.PlayerData.citizenid)
+    if not RaceId or Races[RaceId].Racers[Player.PlayerData.citizenid].ResultRecorded then return end
+    LeaveRace(Player)
+end
+
+RegisterNetEvent('qb-lapraces:server:LeaveRace', function()
+    local Player = exports.qbx_core:GetPlayer(source)
+    if Player then LeaveRace(Player) end
 end)
 
 RegisterNetEvent('qb-lapraces:server:SetupRace', function(RaceId, Laps)
@@ -365,16 +435,18 @@ RegisterNetEvent('qb-lapraces:server:SetupRace', function(RaceId, Laps)
         if not Races[RaceId].Waiting then
             if not Races[RaceId].Started then
                 Races[RaceId].Waiting = true
-                AvailableRaces[#AvailableRaces + 1] = {
+                NotFinished[RaceId] = nil
+                local availableRace = {
                     RaceData = Races[RaceId],
                     Laps = Laps,
                     RaceId = RaceId,
                     SetupCitizenId = Player.PlayerData.citizenid
                 }
+                AvailableRaces[#AvailableRaces + 1] = availableRace
                 TriggerClientEvent('qb-phone:client:UpdateLapraces', -1)
                 SetTimeout(5 * 60 * 1000, function()
-                    if Races[RaceId].Waiting then
-                        local AvailableKey = GetOpenedRaceKey(RaceId)
+                    local AvailableKey = GetOpenedRaceKey(RaceId)
+                    if Races[RaceId].Waiting and AvailableRaces[AvailableKey] == availableRace then
                         for cid in pairs(Races[RaceId].Racers) do
                             local RacerData = exports.qbx_core:GetPlayerByCitizenId(cid)
                             if RacerData then
@@ -494,9 +566,11 @@ RegisterNetEvent('qb-lapraces:server:UpdateRacerData', function(RaceId, Checkpoi
     racer.Checkpoint = Checkpoint
     racer.Lap = Lap
     racer.Finished = Finished
+    racer.CheckpointAt = now
     if Finished then racer.FinishedAt = now end
 
-    TriggerClientEvent('qb-lapraces:client:UpdateRaceRacerData', -1, RaceId, race)
+    UpdatePositions(race)
+    TriggerRacers(race, 'qb-lapraces:client:UpdateRaceRacerData', RaceId, race)
 end)
 
 RegisterNetEvent('qb-lapraces:server:StartRace', function(RaceId)
@@ -528,6 +602,7 @@ RegisterNetEvent('qb-lapraces:server:StartRace', function(RaceId)
                     racer.Finished = false
                     racer.StartedAt = startsAt
                     racer.LapStartedAt = startsAt
+                    racer.CheckpointAt = startsAt
                     racer.BestLap = nil
                     racer.FinishedAt = nil
                     racer.ResultRecorded = nil
@@ -544,6 +619,7 @@ RegisterNetEvent('qb-lapraces:server:StartRace', function(RaceId)
                 race.Waiting = true
                 return
             end
+            UpdatePositions(race)
             TriggerClientEvent('qb-phone:client:UpdateLapraces', -1)
         else
             exports.qbx_core:Notify(src, locale('error.notcreator'), 'error')
@@ -553,16 +629,18 @@ RegisterNetEvent('qb-lapraces:server:StartRace', function(RaceId)
     end
 end)
 
-RegisterNetEvent('qb-lapraces:server:SaveRace', function(RaceData)
-    local src = source
+---@param src number
+---@param RaceData any
+---@return boolean saved
+local function SaveRace(src, RaceData)
     local Player = exports.qbx_core:GetPlayer(src)
     local RaceName = RaceEditors[src]
     if not Player or not RaceName or not IsWhitelisted(Player.PlayerData.citizenid)
         or type(RaceData) ~= 'table' or RaceData.RaceName ~= RaceName
-        or not IsNameAvailable(RaceName) then return end
+        or not IsNameAvailable(RaceName, src) then return false end
 
     local Checkpoints, RaceDistance = validateCheckpoints(RaceData.Checkpoints)
-    if not Checkpoints then return end
+    if not Checkpoints then return false end
 
     local RaceId = GenerateRaceId()
     Races[RaceId] = {
@@ -582,9 +660,20 @@ RegisterNetEvent('qb-lapraces:server:SaveRace', function(RaceData)
         'INSERT INTO lapraces (name, checkpoints, creator, distance, raceid) VALUES (?, ?, ?, ?, ?)',
         {RaceName, json.encode(Checkpoints), Player.PlayerData.citizenid, math.ceil(RaceDistance), RaceId}
     )
+    return true
+end
+
+RegisterNetEvent('qb-lapraces:server:SaveRace', function(RaceData)
+    SaveRace(source, RaceData)
+end)
+
+RegisterNetEvent('qb-lapraces:server:CancelRaceEditor', function()
+    RaceEditors[source] = nil
 end)
 
 -- Callbacks
+
+lib.callback.register('qb-lapraces:server:SaveRace', SaveRace)
 
 lib.callback.register('qb-lapraces:server:GetRacingLeaderboards', function()
     return Races
@@ -609,8 +698,8 @@ end)
 
 lib.callback.register('qb-lapraces:server:IsAuthorizedToCreateRaces', function(source, TrackName)
     local player = exports.qbx_core:GetPlayer(source)
-    if not player or type(TrackName) ~= 'string' then return false, false end
-    return IsWhitelisted(player.PlayerData.citizenid), IsNameAvailable(TrackName)
+    if not player then return false, false end
+    return IsWhitelisted(player.PlayerData.citizenid), type(TrackName) == 'string' and IsNameAvailable(TrackName, source)
 end)
 
 lib.callback.register('qb-lapraces:server:CanRaceSetup', function(_, cb)
@@ -621,10 +710,15 @@ lib.callback.register('qb-lapraces:server:GetTrackData', function(_, RaceId)
     local race = type(RaceId) == 'string' and Races[RaceId]
     if not race then return end
 
-    local result = MySQL.query.await('SELECT * FROM players WHERE citizenid = ?', {race.Creator})
+    local result = MySQL.query.await('SELECT charinfo FROM players WHERE citizenid = ?', {race.Creator})
     if result and result[1] then
-        result[1].charinfo = json.decode(result[1].charinfo)
-        return race, result[1]
+        local charinfo = json.decode(result[1].charinfo)
+        return race, {
+            charinfo = {
+                firstname = charinfo.firstname,
+                lastname = charinfo.lastname
+            }
+        }
     end
 
     return race, {
@@ -686,6 +780,13 @@ end)
 
 AddEventHandler('playerDropped', function()
     RaceEditors[source] = nil
+end)
+
+AddEventHandler('QBCore:Server:PlayerDropped', LeaveUnfinishedRace)
+
+AddEventHandler('QBCore:Server:OnPlayerUnload', function(src)
+    local Player = exports.qbx_core:GetPlayer(src)
+    if Player then LeaveUnfinishedRace(Player) end
 end)
 
 -- Threads

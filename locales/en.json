@@ -2,7 +2,7 @@
     "error": {
         "toofast": "You cant go too fast",
         "nocheckpoints": "You have not placed any checkpoints yet..",
-        "atleast10checkp": "You must have at least 10 checkpoints",
+        "atleast10checkp": "You must have at least 2 checkpoints",
         "higherthan15": "You can not go higher than 15",
         "lowerthan2": "You can't go lower than 2",
         "mustbeinveh": "You must be in a vehicle",
@@ -14,7 +14,7 @@
         "playerfinished": "%s finished: %sth",
         "gobackorkick": "Go back to the start or you will be kicked from the race: %ss",
         "namealreadyused": "There is already a race with this name.",
-        "notauthorized": "You have not been authorized to %{to}.",
+        "notauthorized": "You have not been authorized to %s.",
         "raceended": "You were the only one in the race, the race had ended",
         "alreadyrunning": "The race is already running",
         "notexist": "This race does not exist :(",
@@ -22,7 +22,8 @@
         "racenotopen": "Race not open: %s",
         "notcreator": "You are not the creator of the race..",
         "notstarted": "This race has not started yet.",
-        "nomoreraces": "No more races can be created!"
+        "nomoreraces": "No more races can be created!",
+        "notsaved": "The race was not saved. It can have at most 200 checkpoints and its name must still be free."
     },
     "success": {
         "savedrace": "Race: %s is saved!",
@@ -32,7 +33,7 @@
         "cancreate": "Races can be created again!"
     },
     "primary": {
-        "LeaveRace": "You have completed the race!",
+        "LeaveRace": "You are no longer in the race.",
         "startinten": "The race will start in 10 seconds"
     },
     "general": {
@@ -41,13 +42,14 @@
         "DNF": "DNF",
         "unknown": "Unknown",
         "dothis": "do this",
-        "createraces": " create races"
+        "createraces": " create races",
+        "position": "Position: %s / %s"
     },
     "phonenotif": {
-        "wonWR": "You have won the WR from %s disconnected with a time of: %s!",
-        "wonWR2": "You have won the WR from %s put down with a time of: %s!",
-        "joinedrace": "%s. %s the race has been joined!",
-        "LeaveRace": "%s. %s the race has been delivered!"
+        "wonWR": "You have broken the WR of %s with a time of: %s!",
+        "wonWR2": "You have set the first WR of %s with a time of: %s!",
+        "joinedrace": "%s. %s has joined the race!",
+        "LeaveRace": "%s. %s has left the race!"
     },
     "commands": {
         "cancelrace": "Cancel ongoing race..",
