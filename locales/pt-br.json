@@ -2,7 +2,7 @@
     "error": {
         "toofast": "Você não pode ir rápido demais",
         "nocheckpoints": "Você ainda não colocou nenhum checkpoint..",
-        "atleast10checkp": "Você deve ter pelo menos 10 checkpoints",
+        "atleast10checkp": "Você deve ter pelo menos 2 checkpoints",
         "higherthan15": "Você não pode ir além de 15",
         "lowerthan2": "Você não pode ir abaixo de 2",
         "mustbeinveh": "Você deve estar em um veículo",
@@ -22,7 +22,8 @@
         "racenotopen": "Corrida não está aberta: %s",
         "notcreator": "Você não é o criador da corrida..",
         "notstarted": "Esta corrida ainda não começou.",
-        "nomoreraces": "Não é possível criar mais corridas!"
+        "nomoreraces": "Não é possível criar mais corridas!",
+        "notsaved": "A corrida não foi salva. Ela pode ter no máximo 200 checkpoints e o nome ainda precisa estar livre."
     },
     "success": {
         "savedrace": "Corrida: %s foi salva!",
@@ -32,20 +33,21 @@
         "cancreate": "Corridas podem ser criadas novamente!"
     },
     "primary": {
-        "LeaveRace": "Você completou a corrida!",
+        "LeaveRace": "Você não está mais na corrida.",
         "startinten": "A corrida começará em 10 segundos"
     },
     "general": {
-        "CheckL": "Checkpoint L",
-        "CheckR": "Checkpoint R",
+        "CheckL": "Checkpoint E",
+        "CheckR": "Checkpoint D",
         "DNF": "DNF",
         "unknown": "Desconhecido",
         "dothis": "faça isso",
-        "createraces": " criar corridas"
+        "createraces": " criar corridas",
+        "position": "Posição: %s / %s"
     },
     "phonenotif": {
-        "wonWR": "Você conquistou o WR de %s desconectado com o tempo de: %s!",
-        "wonWR2": "Você conquistou o WR de %s com o tempo de: %s!",
+        "wonWR": "Você bateu o WR de %s com o tempo de: %s!",
+        "wonWR2": "Você estabeleceu o primeiro WR de %s com o tempo de: %s!",
         "joinedrace": "%s. %s entrou na corrida!",
         "LeaveRace": "%s. %s deixou a corrida!"
     },

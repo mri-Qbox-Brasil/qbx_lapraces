@@ -2,7 +2,7 @@
     "error": {
       "toofast": "Nemůžeš jet příliš rychle",
       "nocheckpoints": "Zatím jsi neumístil(a) žádné kontrolní body..",
-      "atleast10checkp": "Musíš mít alespoň 10 kontrolních bodů",
+      "atleast10checkp": "Musíš mít alespoň 2 kontrolní body",
       "higherthan15": "Nemůžeš jít výše než 15",
       "lowerthan2": "Nemůžeš jít níže než 2",
       "mustbeinveh": "Musíš být v vozidle",
@@ -22,7 +22,8 @@
       "racenotopen": "Závod není otevřen: %s",
       "notcreator": "Nejsi tvůrcem závodu..",
       "notstarted": "Tento závod ještě nezačal.",
-      "nomoreraces": "Nelze vytvářet více závodů!"
+      "nomoreraces": "Nelze vytvářet více závodů!",
+      "notsaved": "Závod nebyl uložen. Může mít nejvýše 200 kontrolních bodů a jeho název musí být stále volný."
     },
     "success": {
       "savedrace": "Závod: %s uložen!",
@@ -32,7 +33,7 @@
       "cancreate": "Závody mohou být znovu vytvořeny!"
     },
     "primary": {
-      "LeaveRace": "Dokončil(a) jsi závod!",
+      "LeaveRace": "Už nejsi v závodě.",
       "startinten": "Závod začne za 10 sekund"
     },
     "general": {
@@ -41,11 +42,12 @@
       "DNF": "DNF",
       "unknown": "Neznámý",
       "dothis": "udělat to",
-      "createraces": " vytvářet závody"
+      "createraces": " vytvářet závody",
+      "position": "Pozice: %s / %s"
     },
     "phonenotif": {
-      "wonWR": "Vyhrál(a) jsi WR z %s odpojeno s časem: %s!",
-      "wonWR2": "Vyhrál(a) jsi WR z %s položeno s časem: %s!",
+      "wonWR": "Překonal(a) jsi WR trati %s s časem: %s!",
+      "wonWR2": "Zajel(a) jsi první WR trati %s s časem: %s!",
       "joinedrace": "%s. %s se připojil(a) do závodu!",
       "LeaveRace": "%s. %s se odhlásil(a) ze závodu!"
     },

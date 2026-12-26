@@ -2,7 +2,7 @@
     "error": {
         "toofast": "速度が速すぎます",
         "nocheckpoints": "チェックポイントをまだ配置していません。",
-        "atleast10checkp": "チェックポイントが最低10個必要です",
+        "atleast10checkp": "チェックポイントが最低2個必要です",
         "higherthan15": "15より高く設定することはできません",
         "lowerthan2": "2より低く設定することはできません",
         "mustbeinveh": "車両に乗っている必要があります",
@@ -14,7 +14,7 @@
         "playerfinished": "%s が %s 位で完走しました",
         "gobackorkick": "スタートに戻らないとレースから除外されます：%s秒",
         "namealreadyused": "この名前のレースはすでに存在します。",
-        "notauthorized": "%{to} する権限がありません。",
+        "notauthorized": "%s する権限がありません。",
         "raceended": "あなただけがレースにいたため、レースは終了しました",
         "alreadyrunning": "レースはすでに進行中です",
         "notexist": "このレースは存在しません :(",
@@ -22,7 +22,8 @@
         "racenotopen": "レースが開いていません：%s",
         "notcreator": "このレースの作成者ではありません。",
         "notstarted": "このレースはまだ開始されていません。",
-        "nomoreraces": "これ以上レースを作成できません！"
+        "nomoreraces": "これ以上レースを作成できません！",
+        "notsaved": "レースは保存されませんでした。チェックポイントは最大200個で、名前がまだ使われていない必要があります。"
     },
     "success": {
         "savedrace": "レース：%s を保存しました！",
@@ -32,7 +33,7 @@
         "cancreate": "レースを再び作成できます！"
     },
     "primary": {
-        "LeaveRace": "レースを完走しました！",
+        "LeaveRace": "もうレースに参加していません。",
         "startinten": "レースは10秒後に開始します"
     },
     "general": {
@@ -41,13 +42,14 @@
         "DNF": "DNF",
         "unknown": "不明",
         "dothis": "これを行う",
-        "createraces": " レースを作成"
+        "createraces": " レースを作成",
+        "position": "順位：%s / %s"
     },
     "phonenotif": {
-        "wonWR": "%s が切断され、タイム %s でWRを獲得しました！",
-        "wonWR2": "%s がタイム %s でWRを獲得しました！",
-        "joinedrace": "%s. %s レースに参加しました！",
-        "LeaveRace": "%s. %s レースを完走しました！"
+        "wonWR": "%s のWRをタイム %s で更新しました！",
+        "wonWR2": "%s の最初のWRをタイム %s で記録しました！",
+        "joinedrace": "%s. %s がレースに参加しました！",
+        "LeaveRace": "%s. %s がレースから離脱しました！"
     },
     "commands": {
         "cancelrace": "進行中のレースをキャンセル",

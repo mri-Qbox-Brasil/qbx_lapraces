@@ -1,5 +1,7 @@
 local Countdown = 10
 local ToFarCountdown = 10
+local LastDistanceCheck = 0
+local LastDelete = 0
 local FinishedUITimeout = false
 
 local RaceData = {
@@ -25,44 +27,43 @@ local CurrentRaceData = {
     Lap = 0,
 }
 
+local FrozenVehicle
+
+---@param vehicle number|false|nil
+local function FreezeOnlyVehicle(vehicle)
+    if FrozenVehicle and FrozenVehicle ~= vehicle then
+        FreezeEntityPosition(FrozenVehicle, false)
+    end
+    FrozenVehicle = vehicle
+    if vehicle then FreezeEntityPosition(vehicle, true) end
+end
+
+local function DeletePiles(checkpoint)
+    for _, side in ipairs({'left', 'right'}) do
+        local pile = checkpoint['pile' .. side]
+        if pile then
+            local coords = checkpoint.offset[side]
+            DeleteObject(pile)
+            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
+            checkpoint['pile' .. side] = nil
+        end
+    end
+end
+
 -- Handlers
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
 
     for _, v in pairs(CreatorData.Checkpoints) do
-        if v.pileleft then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
-        if v.pileright then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
+        DeletePiles(v)
     end
 
     for _, v in pairs(CurrentRaceData.Checkpoints) do
-        if v.pileleft then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
-        if v.pileright then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
+        DeletePiles(v)
     end
+
+    FreezeOnlyVehicle()
 end)
 
 -- Functions
@@ -100,8 +101,8 @@ local function SetupPiles()
             ClearAreaOfObjects(v.offset.right.x, v.offset.right.y, v.offset.right.z, 50.0, 0)
             v.pileright = CreateObject(`prop_offroad_tyres02`, v.offset.right.x, v.offset.right.y, v.offset.right.z, false, false, false)
             PlaceObjectOnGroundProperly(v.pileright)
-            FreezeEntityPosition(v.pileleft, true)
-            SetEntityAsMissionEntity(v.pileleft, true, true)
+            FreezeEntityPosition(v.pileright, true)
+            SetEntityAsMissionEntity(v.pileright, true, true)
         end
     end
 end
@@ -121,7 +122,7 @@ local function PylonsLoop()
         while RaceData.InCreator do
             if cache.vehicle then
                 local left = GetOffsetFromEntityInWorldCoords(cache.vehicle, -CreatorData.TireDistance, 0.0, 0.0)
-                local right = GetOffsetFromEntityInWorldCoords(cache.vehicle, -CreatorData.TireDistance, 0.0, 0.0)
+                local right = GetOffsetFromEntityInWorldCoords(cache.vehicle, CreatorData.TireDistance, 0.0, 0.0)
                 qbx.drawText3d({text = locale('general.CheckL'), coords = vec3(left.x, left.y, left.z)})
                 qbx.drawText3d({text = locale('general.CheckR'), coords = vec3(right.x, right.y, right.z)})
             end
@@ -158,34 +159,24 @@ end
 
 local function DeleteCheckpoint()
     local NewCheckpoints = {}
-    if RaceData.ClosestCheckpoint ~= 0 then
+    if RaceData.ClosestCheckpoint ~= 0 and GetGameTimer() - LastDelete > 1000 then
         local curCheckpoint = CreatorData.Checkpoints[RaceData.ClosestCheckpoint]
         if curCheckpoint then
             if curCheckpoint.blip then
                 RemoveBlip(curCheckpoint.blip)
                 curCheckpoint.blip = nil
             end
-            if curCheckpoint.pileleft then
-                local coords = curCheckpoint.offset.left
-                local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-                DeleteObject(Obj)
-                ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-                curCheckpoint.pileleft = nil
-            end
-            if curCheckpoint.pileright then
-                local coords = curCheckpoint.offset.right
-                local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-                DeleteObject(Obj)
-                ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-                curCheckpoint.pileright = nil
-            end
+            DeletePiles(curCheckpoint)
 
             for id, data in pairs(CreatorData.Checkpoints) do
                 if id ~= RaceData.ClosestCheckpoint then
                     NewCheckpoints[#NewCheckpoints + 1] = data
+                    ShowNumberOnBlip(data.blip, #NewCheckpoints)
                 end
             end
             CreatorData.Checkpoints = NewCheckpoints
+            RaceData.ClosestCheckpoint = 0
+            LastDelete = GetGameTimer()
         else
             exports.qbx_core:Notify(locale('error.toofast'), 'error')
         end
@@ -206,7 +197,10 @@ local function SaveRace()
 
     CreatorData.RaceDistance = RaceDistance
 
-    TriggerServerEvent('qb-lapraces:server:SaveRace', CreatorData)
+    if not lib.callback.await('qb-lapraces:server:SaveRace', false, CreatorData) then
+        exports.qbx_core:Notify(locale('error.notsaved'), 'error')
+        return
+    end
 
     exports.qbx_core:Notify(locale('success.savedrace', CreatorData.RaceName), 'success')
 
@@ -216,20 +210,7 @@ local function SaveRace()
             v.blip = nil
         end
 
-        if v.pileleft then
-            local coords = v.offset.left
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileleft = nil
-        end
-        if v.pileright then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
+        DeletePiles(v)
     end
 
     RaceData.InCreator = false
@@ -316,6 +297,7 @@ local function CreatorLoop()
                 if not CreatorData.ConfirmDelete then
                     CreatorData.ConfirmDelete = true
                     exports.qbx_core:Notify(locale('error.pressagain'), 'error', 5000)
+                    SetTimeout(5000, function() CreatorData.ConfirmDelete = false end)
                 else
                     for _, checkpointData in pairs(CreatorData.Checkpoints) do
                         if checkpointData.blip then
@@ -324,26 +306,13 @@ local function CreatorLoop()
                     end
 
                     for _, v in pairs(CreatorData.Checkpoints) do
-                        if v.pileleft then
-                            local coords = v.offset.left
-                            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 8.0, `prop_offroad_tyres02`, false, false, false)
-                            DeleteObject(Obj)
-                            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-                            v.pileleft = nil
-                        end
-
-                        if v.pileright then
-                            local coords = v.offset.right
-                            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 8.0, `prop_offroad_tyres02`, false, false, false)
-                            DeleteObject(Obj)
-                            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-                            v.pileright = nil
-                        end
+                        DeletePiles(v)
                     end
 
                     RaceData.InCreator = false
                     CreatorData.RaceName = nil
                     CreatorData.Checkpoints = {}
+                    TriggerServerEvent('qb-lapraces:server:CancelRaceEditor')
                     exports.qbx_core:Notify(locale('error.editorcancelled'), 'error')
                     CreatorData.ConfirmDelete = false
                 end
@@ -399,6 +368,15 @@ local function RaceUI()
     end)
 end
 
+---@param text string
+local function ShowPosition(text)
+    SendNUIMessage({
+        action = "Update",
+        type = "position",
+        text = text,
+    })
+end
+
 local function SetupRace(sRaceData, Laps)
     RaceData.RaceId = sRaceData.RaceId
     CurrentRaceData = {
@@ -441,6 +419,7 @@ local function SetupRace(sRaceData, Laps)
         EndTextCommandSetBlipName(v.blip)
     end
 
+    ShowPosition('')
     RaceUI()
 end
 
@@ -467,7 +446,9 @@ local function DoPilePfx()
 end
 
 local function GetMaxDistance(offsetCoords)
-    return #(offsetCoords.left - offsetCoords.right) > 20.0 and 12.5 or 7.5
+    -- tracks loaded from the database have plain tables instead of vectors
+    local left, right = offsetCoords.left, offsetCoords.right
+    return #(vec3(left.x, left.y, left.z) - vec3(right.x, right.y, right.z)) > 20.0 and 12.5 or 7.5
 end
 
 local function SecondsToClock(seconds)
@@ -493,20 +474,7 @@ local function FinishRace()
             RemoveBlip(v.blip)
             v.blip = nil
         end
-        if v.pileleft then
-            local coords = v.offset.left
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileleft = nil
-        end
-        if v.pileright then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
+        DeletePiles(v)
     end
     CurrentRaceData.RaceName = nil
     CurrentRaceData.Checkpoints = {}
@@ -554,6 +522,10 @@ RegisterNetEvent('qb-lapraces:client:UpdateRaceRacerData', function(RaceId, aRac
     CurrentRaceData.Racers = aRaceData.Racers
 end)
 
+RegisterNetEvent('qb-lapraces:client:UpdatePosition', function(position, total)
+    ShowPosition(locale('general.position', position, total))
+end)
+
 RegisterNetEvent('qb-lapraces:client:JoinRace', function(Data, Laps)
     if RaceData.InRace then
         exports.qbx_core:Notify(locale('error.alreadyinrace'), 'error')
@@ -571,20 +543,7 @@ RegisterNetEvent('qb-lapraces:client:LeaveRace', function()
             RemoveBlip(v.blip)
             v.blip = nil
         end
-        if v.pileleft then
-            local coords = v.offset.left
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileleft = nil
-        end
-        if v.pileright then
-            local coords = v.offset.right
-            local Obj = GetClosestObjectOfType(coords.x, coords.y, coords.z, 5.0, `prop_offroad_tyres02`, false, false, false)
-            DeleteObject(Obj)
-            ClearAreaOfObjects(coords.x, coords.y, coords.z, 50.0, 0)
-            v.pileright = nil
-        end
+        DeletePiles(v)
     end
     CurrentRaceData.RaceName = nil
     CurrentRaceData.Checkpoints = {}
@@ -611,20 +570,19 @@ RegisterNetEvent('qb-lapraces:client:RaceCountdown', function()
                 PlaySound(-1, "slow", "SHORT_PLAYER_SWITCH_SOUND_SET", false, 0, true)
             end
             Countdown -= 1
-            FreezeEntityPosition(cache.vehicle, true)
+            FreezeOnlyVehicle(cache.vehicle)
             Wait(1000)
         end
+        FreezeOnlyVehicle()
         if CurrentRaceData.RaceName then
             local newCheckpoint = CurrentRaceData.Checkpoints[CurrentRaceData.CurrentCheckpoint + 1]
             SetNewWaypoint(newCheckpoint.coords.x, newCheckpoint.coords.y)
             exports.qbx_core:Notify(locale('success.start'), 'success', 1000)
             SetBlipScale(newCheckpoint.blip, 1.0)
-            FreezeEntityPosition(cache.vehicle, false)
             DoPilePfx()
             CurrentRaceData.Started = true
             Countdown = 10
         else
-            FreezeEntityPosition(cache.vehicle, false)
             Countdown = 10
         end
     else
@@ -639,17 +597,20 @@ RegisterNetEvent('qb-lapraces:client:PlayerFinishs', function(RaceId, Place, Fin
 end)
 
 RegisterNetEvent('qb-lapraces:client:WaitingDistanceCheck', function()
+    LastDistanceCheck += 1
+    local distanceCheck = LastDistanceCheck
     Wait(1000)
     CreateThread(function()
-        while not CurrentRaceData.Started do
+        -- the countdown freezes the car, so nobody could drive back from here on
+        while distanceCheck == LastDistanceCheck and RaceData.InRace and not CurrentRaceData.Started and Countdown == 10 do
             local pos = GetEntityCoords(cache.ped)
             if CurrentRaceData.Checkpoints[1] then
                 local cpcoords = CurrentRaceData.Checkpoints[1].coords
-                local dist = #(pos - cpcoords)
+                local dist = #(pos - vec3(cpcoords.x, cpcoords.y, cpcoords.z))
                 if dist > 115.0 then
                     if ToFarCountdown ~= 0 then
                         ToFarCountdown -= 1
-                        exports.qbx_core:Notify(locale('error.gobackorkick', {seconds = ToFarCountdown}), 'error', 500)
+                        exports.qbx_core:Notify(locale('error.gobackorkick', ToFarCountdown), 'error', 500)
                     else
                         TriggerServerEvent('qb-lapraces:server:LeaveRace')
                         ToFarCountdown = 10
